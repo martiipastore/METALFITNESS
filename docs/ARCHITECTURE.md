@@ -304,6 +304,8 @@ Los prefijos públicos de recurso van en **inglés** (decisión de la etapa de e
 | `/api/v1/nutrition` | training-service | `NUTRITION` | 3 s | ídem |
 | `/partner-api/v1` | benefits-service | `PARTNER_API` | 5 s | 20 req/s, ráfaga 40, por API key |
 
+Lecturas públicas sin JWT (D-106): solo `GET /api/v1/activities/public`, que la portada usa para mostrar los nombres de las actividades activas. El gateway no reenvía credenciales ni identidad, agrega solo la clave interna y aplica el límite general por IP (10 req/s, ráfaga 20); el resto de `/api/v1/activities` sigue exigiendo JWT.
+
 Endpoints propios del gateway: `GET /api/v1/status` (resumen del `/health/ready` de cada servicio, ver §12.3), `GET /health/live` y `GET /health/ready`. Cualquier ruta con un segmento `internal` responde `404`, también después de normalizar `..` y `%2e%2e`. Una ruta sin prefijo conocido responde `404 NO_ENCONTRADO`; un servicio caído, `502 DEPENDENCIA_NO_DISPONIBLE`; un timeout, `504 TIMEOUT`.
 
 Los sub-recursos de cada prefijo (ej. `/api/v1/users/{id}/assignments`, `/api/v1/benefits/redemptions`) se definen en la etapa de cada servicio. Los valores de timeout y rate limit son iniciales; se ajustan con las pruebas de carga (k6).
@@ -538,6 +540,7 @@ La traza atraviesa la frontera asíncrona: el productor guarda `traceparent` en 
 | `PERSONA_DUPLICADA` | 409 | RN-33, CA-01.2 (diseñado en [users.v1](api/users.v1.md)) |
 | `ASIGNACION_DUPLICADA` | 409 | SPEC §9, asignación vigente repetida ([users.v1](api/users.v1.md)) |
 | `SUPERPOSICION_PROFESOR` | 409 | RN-08, CA-07.4 ([booking.v1](api/booking.v1.md)) |
+| `ACTIVIDAD_CON_HISTORIAL` | 409 | CA-06.6, D-107: eliminar una actividad que ya tuvo reservas o asistencias; se inactiva en su lugar ([booking.v1](api/booking.v1.md)) |
 | `TOPE_MENOR_A_RESERVAS` | 409 | CA-06.5, D-105: bajar el tope de una actividad por debajo de las reservas de una clase futura ([booking.v1](api/booking.v1.md)) |
 | `GIMNASIO_CERRADO` | 422 | S-02, CA-07.1b, D-104: horario en domingo o que un sábado termina después de las 14:00 ([booking.v1](api/booking.v1.md)) |
 | `PROFESOR_CON_CLASES_FUTURAS` | 409 | RN-34, CA-02.3: baja de un profesor con clases futuras PROGRAMADA ([users.v1](api/users.v1.md), D-99) |

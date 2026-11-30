@@ -324,6 +324,7 @@ Reglas: RN-07, RN-08, RN-20.
 - **CA-06.3** Dada una actividad con clases futuras con reservas, cuando se inactiva, entonces se rechaza hasta que las clases futuras se cancelen.
 - **CA-06.4** Dada cualquier actividad, cuando se intenta configurar un valor de puntos por asistencia distinto de 500, entonces se rechaza conforme a RN-20.
 - **CA-06.5** Dada una actividad con horarios y clases futuras, cuando el administrador baja su capacidad máxima, entonces los horarios y las clases futuras programadas con más capacidad quedan con la capacidad nueva y los alumnos ven los lugares reales; si alguna clase futura ya tiene más reservas que la capacidad nueva, el cambio se rechaza con `TOPE_MENOR_A_RESERVAS` y no se modifica nada (D-105).
+- **CA-06.6** Dada una actividad que nunca tuvo reservas ni asistencias (por ejemplo, creada por error), cuando el administrador la elimina, entonces se borran la actividad, sus horarios y sus clases y estas dejan de aparecer en la búsqueda; si tuvo reservas o asistencias, se rechaza con `ACTIVIDAD_CON_HISTORIAL` sin cambios y se debe inactivar; Musculación no se elimina (D-107).
 
 #### HU-07 — Configurar horarios y generar clases
 *Como administrador, quiero definir horarios recurrentes y generar las clases, para que los alumnos puedan reservar.*

@@ -39,6 +39,10 @@ type Catalogo interface {
 	Actividades(ctx context.Context) ([]domain.Actividad, error)
 	Actividad(ctx context.Context, id string) (domain.Actividad, error)
 	CrearActividad(ctx context.Context, actor string, a domain.Actividad) (domain.Actividad, error)
+	// EliminarActividad bloquea la actividad y sus clases, llama a validar con
+	// si tuvo alguna reserva y, si lo permite, la borra con sus horarios y clases
+	// en la misma transacción, publicando cada clase como ELIMINADA (D-107).
+	EliminarActividad(ctx context.Context, actor, id string, validar func(actual domain.Actividad, conHistorial bool) error) error
 	// ModificarActividad bloquea la actividad y le pasa a cambiar el resumen de
 	// sus clases futuras (CA-06.3, CA-06.5). Si el tope baja, deja horarios y
 	// clases futuras programadas con capacidad como máximo igual al tope nuevo.
@@ -106,6 +110,8 @@ type ReservasDelAlumno interface {
 // índice ya tenía esa versión o una más nueva (reentrega o evento fuera de orden).
 type IndiceEscritura interface {
 	Indexar(ctx context.Context, c domain.Clase) (aplicado bool, err error)
+	// EliminarClase quita la clase con versionado externo: una versión vieja no borra.
+	EliminarClase(ctx context.Context, claseID string, version int64) (aplicado bool, err error)
 }
 
 // Reindexado es el lado OpenSearch de la reconstrucción con alias (ADR-014).

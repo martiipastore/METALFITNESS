@@ -207,6 +207,25 @@ func (c *Client) Indexar(ctx context.Context, cl domain.Clase) (bool, error) {
 	}
 }
 
+// EliminarClase borra la clase de una actividad eliminada (D-107). Con versionado
+// externo, un evento más viejo que el documento no lo borra (409) y una clase
+// que nunca llegó al índice responde 404: en los dos casos no hay nada que hacer.
+func (c *Client) EliminarClase(ctx context.Context, claseID string, version int64) (bool, error) {
+	path := fmt.Sprintf("/%s/_doc/%s?version=%d&version_type=external", Alias, url.PathEscape(claseID), version)
+	status, err := c.do(ctx, http.MethodDelete, path, nil, nil)
+	if err != nil {
+		return false, err
+	}
+	switch status {
+	case 200:
+		return true, nil
+	case 404, 409:
+		return false, nil
+	default:
+		return false, fmt.Errorf("eliminar clase: HTTP %d", status)
+	}
+}
+
 // Cargar envía un lote con _bulk y versionado externo. Los conflictos de versión
 // son esperables en el repaso; cualquier otro error por ítem falla el lote.
 func (c *Client) Cargar(ctx context.Context, indice string, clases []domain.Clase) error {

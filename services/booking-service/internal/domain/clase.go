@@ -12,6 +12,9 @@ const (
 	ClaseEnCurso    = "EN_CURSO"
 	ClaseFinalizada = "FINALIZADA"
 	ClaseCancelada  = "CANCELADA"
+	// ClaseEliminada solo viaja en clase.actualizada: la actividad se borró
+	// (D-107) y el índice debe quitar la clase. Nunca se guarda en booking_db.
+	ClaseEliminada = "ELIMINADA"
 )
 
 // MaxDiasGeneracion limita el período que se genera en una sola operación.

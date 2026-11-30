@@ -219,6 +219,26 @@ func (s *Servicio) ModificarActividad(ctx context.Context, a Actor, id string, n
 	return modificada, err
 }
 
+// EliminarActividad borra una actividad que nunca tuvo reservas, con sus
+// horarios y clases (CA-06.6, D-107). Si tuvo reservas o asistencias se
+// rechaza con ErrActividadConHistorial: hay que inactivarla.
+func (s *Servicio) EliminarActividad(ctx context.Context, a Actor, id string) error {
+	if err := s.admin(a); err != nil {
+		return err
+	}
+	if !patronUUID.MatchString(id) {
+		return domain.ErrValidacion
+	}
+	err := s.catalogo.EliminarActividad(ctx, a.ID, id, func(actual domain.Actividad, conHistorial bool) error {
+		return actual.PuedeEliminarse(conHistorial)
+	})
+	if err == nil {
+		s.invalidarCatalogo(ctx)
+		s.invalidarClases(ctx)
+	}
+	return err
+}
+
 // Horarios lista los horarios de una actividad.
 func (s *Servicio) Horarios(ctx context.Context, a Actor, actividadID string) ([]domain.Horario, error) {
 	if err := s.admin(a); err != nil {

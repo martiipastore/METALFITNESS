@@ -95,6 +95,48 @@ func (d *DB) ModificarActividad(ctx context.Context, actor, id string, cambiar f
 	return out, traducir(err)
 }
 
+// EliminarActividad (CA-06.6, D-107) borra la actividad con sus horarios y
+// clases si nunca tuvo reservas. Bloquea primero la actividad y sus clases: una
+// reserva concurrente espera y después ya no encuentra la clase. Cada clase deja
+// en el outbox su último clase.actualizada, con estado ELIMINADA y la versión
+// siguiente, para que el indexer la quite de la búsqueda.
+func (d *DB) EliminarActividad(ctx context.Context, actor, id string, validar func(domain.Actividad, bool) error) error {
+	err := d.tx(ctx, func(tx pgx.Tx) error {
+		actual, err := scanActividad(tx.QueryRow(ctx, `SELECT `+actividadCols+` FROM actividades WHERE id=$1 FOR UPDATE`, id))
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `SELECT id FROM clases WHERE actividad_id=$1 FOR UPDATE`, id); err != nil {
+			return err
+		}
+		var conHistorial bool
+		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM reservas r JOIN clases c ON c.id=r.clase_id WHERE c.actividad_id=$1)`, id).Scan(&conHistorial); err != nil {
+			return err
+		}
+		if err = validar(actual, conHistorial); err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO outbox (event_type, occurred_at, agregado_id, data)
+			SELECT 'clase.actualizada', clock_timestamp(), c.id, jsonb_build_object(
+				'clase_id', c.id, 'version', c.version + 1,
+				'actividad_id', c.actividad_id, 'actividad_nombre', a.nombre, 'musculacion', a.musculacion,
+				'inicio', to_char(c.inicio AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+				'fin', to_char(c.fin AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+				'profesor_id', c.profesor_id, 'profesor_nombre', c.profesor_nombre,
+				'capacidad', c.capacidad, 'ocupacion', c.ocupacion, 'estado', 'ELIMINADA')
+			FROM clases c JOIN actividades a ON a.id = c.actividad_id WHERE c.actividad_id=$1`, id); err != nil {
+			return err
+		}
+		for _, q := range []string{`DELETE FROM clases WHERE actividad_id=$1`, `DELETE FROM horarios WHERE actividad_id=$1`, `DELETE FROM actividades WHERE id=$1`} {
+			if _, err = tx.Exec(ctx, q, id); err != nil {
+				return err
+			}
+		}
+		return auditar(ctx, tx, actor, "ELIMINAR", "actividad", id, actual.Nombre)
+	})
+	return traducir(err)
+}
+
 const horarioCols = `id::text, actividad_id::text, dia_semana, inicio_minutos, duracion_minutos, profesor_id::text, profesor_nombre, capacidad`
 
 func scanHorario(row pgx.Row) (domain.Horario, error) {

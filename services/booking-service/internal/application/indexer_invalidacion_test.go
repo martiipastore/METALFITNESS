@@ -14,6 +14,9 @@ import (
 type indiceAplica struct{ aplicado bool }
 
 func (i indiceAplica) Indexar(context.Context, domain.Clase) (bool, error) { return i.aplicado, nil }
+func (i indiceAplica) EliminarClase(context.Context, string, int64) (bool, error) {
+	return i.aplicado, nil
+}
 
 type invalidacionContada struct{ n atomic.Int64 }
 

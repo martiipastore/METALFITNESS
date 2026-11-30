@@ -1,13 +1,35 @@
-import { PointerEvent, useEffect } from 'react';
+import { PointerEvent, useEffect, useState } from 'react';
+import { request } from '../api/client';
 import { HeroBarbell } from '../components/HeroBarbell';
 
-const activities = [
-  { code: '01', name: 'Musculación', detail: 'Fuerza, técnica y progreso con turnos organizados.' },
-  { code: '02', name: 'Funcional', detail: 'Entrenamiento dinámico para moverte mejor cada día.' },
-  { code: '03', name: 'GAP', detail: 'Trabajo localizado con intensidad y control.' },
-  { code: '04', name: 'Strong Nation', detail: 'Música, potencia y movimientos sincronizados.' },
-  { code: '05', name: 'Zumba', detail: 'Energía grupal para entrenar disfrutando.' },
-];
+// D-106: la portada muestra las actividades activas que carga el administrador
+// (GET /api/v1/activities/public, sin login). Las de siempre conservan su
+// frase; las nuevas llevan una genérica. Si la consulta falla, queda esta lista.
+const details: Record<string, string> = {
+  musculacion: 'Fuerza, técnica y progreso con turnos organizados.',
+  funcional: 'Entrenamiento dinámico para moverte mejor cada día.',
+  gap: 'Trabajo localizado con intensidad y control.',
+  'strong nation': 'Música, potencia y movimientos sincronizados.',
+  zumba: 'Energía grupal para entrenar disfrutando.',
+};
+const GENERIC_DETAIL = 'Consultá horarios y cupos al ingresar.';
+const FALLBACK = ['Musculación', 'Funcional', 'GAP', 'Strong Nation', 'Zumba'];
+const NUMBER_WORDS = ['', 'Una', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis', 'Siete', 'Ocho', 'Nueve', 'Diez', 'Once', 'Doce'];
+
+const key = (name: string) => name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+
+function toActivities(names: string[]) {
+  return names.map((name, i) => ({
+    code: String(i + 1).padStart(2, '0'),
+    name,
+    detail: details[key(name)] ?? GENERIC_DETAIL,
+  }));
+}
+
+// «Cinco formas de», «Una forma de», «15 formas de».
+function formsTitle(n: number) {
+  return `${NUMBER_WORDS[n] ?? n} ${n === 1 ? 'forma' : 'formas'} de`;
+}
 
 // Firma visual §3.3, momento 3: la tarjeta se inclina levemente hacia el cursor.
 // Solo actualiza dos variables CSS que alimentan un transform; sin efecto con
@@ -27,6 +49,19 @@ function resetTilt(event: PointerEvent<HTMLAnchorElement>) {
 }
 
 export function PublicHomePage() {
+  const [activities, setActivities] = useState(() => toActivities(FALLBACK));
+
+  useEffect(() => {
+    let active = true;
+    request<{ items: { nombre: string }[] }>('/api/v1/activities/public')
+      .then(({ data }) => {
+        const names = (data?.items ?? []).map((item) => item.nombre).filter(Boolean);
+        if (active && names.length > 0) setActivities(toActivities(names));
+      })
+      .catch(() => { /* sin conexión: queda la lista de siempre */ });
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => {
     document.documentElement.classList.add('motion-ready');
     const elements = document.querySelectorAll<HTMLElement>('[data-reveal]');
@@ -65,7 +100,7 @@ export function PublicHomePage() {
             <a className="button button-quiet" href="#actividades">Conocer actividades</a>
           </div>
           <dl className="hero-facts" aria-label="Características de Metal Fitness">
-            <div><dt>5</dt><dd>actividades</dd></div>
+            <div><dt>{activities.length}</dt><dd>{activities.length === 1 ? 'actividad' : 'actividades'}</dd></div>
             <div><dt>1</dt><dd>equipo</dd></div>
             <div><dt>∞</dt><dd>progreso</dd></div>
           </dl>
@@ -86,7 +121,7 @@ export function PublicHomePage() {
       <section className="public-section activities-section reveal-section" id="actividades" aria-labelledby="activities-title" data-reveal>
         <header className="section-heading">
           <p className="eyebrow">Entrená a tu manera</p>
-          <h2 id="activities-title">Cinco formas de<br /><em>superarte.</em></h2>
+          <h2 id="activities-title">{formsTitle(activities.length)}<br /><em>superarte.</em></h2>
         </header>
         <ol className="activity-list">
           {activities.map((activity) => (

@@ -129,6 +129,7 @@ func TestRutasDeBookingPorRol(t *testing.T) {
 	}{
 		{"GET", "/api/v1/activities", map[string]bool{access.Student: true, access.Teacher: true, access.Nutritionist: true}},
 		{"POST", "/api/v1/activities", nil},
+		{"DELETE", "/api/v1/activities/" + id, nil}, // CA-06.6, D-107
 		{"POST", "/api/v1/activities/" + id + "/schedules", nil},
 		{"POST", "/api/v1/classes/generate", nil},
 		{"GET", "/api/v1/classes", map[string]bool{access.Student: true, access.Teacher: true}},
@@ -151,4 +152,26 @@ func TestRutasDeBookingPorRol(t *testing.T) {
 			require.Equal(t, want, f.do(c.method, c.path, headers).Code, "%s %s como %s", c.method, c.path, role)
 		}
 	}
+}
+
+// D-106: la portada lee los nombres de las actividades sin iniciar sesión. El
+// gateway no reenvía credenciales ni identidad (aunque el cliente la falsifique)
+// y agrega solo la clave interna; el resto de booking sigue exigiendo login.
+func TestPortadaLeeActividadesSinLogin(t *testing.T) {
+	secret := strings.Repeat("s", 32)
+	booking := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/api/v1/activities/public", r.URL.Path)
+		require.Empty(t, r.Header.Get("X-User-Id"), "la lectura pública no lleva identidad")
+		require.Empty(t, r.Header.Get("X-User-Role"))
+		require.Empty(t, r.Header.Get("Authorization"))
+		require.Equal(t, secret, r.Header.Get("X-Internal-Service-Key"))
+		_, _ = w.Write([]byte(`{"items":[{"nombre":"Zumba"}]}`))
+	}))
+	defer booking.Close()
+	f := newFixture(t, map[string]string{"GATEWAY_BOOKING_URL": booking.URL, "GYM_INTERNAL_SERVICE_KEY": secret})
+	require.Equal(t, 200, f.do("GET", "/api/v1/activities/public", nil).Code)
+	require.Equal(t, 200, f.do("GET", "/api/v1/activities/public", map[string]string{"X-User-Id": "victima", "X-User-Role": access.Admin, "Authorization": "Bearer cualquiera"}).Code)
+	require.Equal(t, 401, f.do("POST", "/api/v1/activities/public", nil).Code, "solo lectura")
+	require.Equal(t, 401, f.do("GET", "/api/v1/activities", nil).Code, "el catálogo completo sigue siendo privado")
+	require.Equal(t, 401, f.do("GET", "/api/v1/classes", nil).Code)
 }

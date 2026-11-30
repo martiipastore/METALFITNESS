@@ -66,7 +66,14 @@ func (i *Indexador) Aplicar(ctx context.Context, e domain.EventoClase) (Resultad
 	if !e.Valido() {
 		return ResultadoIndexado{}, domain.ErrValidacion
 	}
-	aplicado, err := i.indice.Indexar(ctx, e.Clase)
+	var aplicado bool
+	var err error
+	if e.Clase.Estado == domain.ClaseEliminada {
+		// La actividad se borró (D-107): la clase sale del índice.
+		aplicado, err = i.indice.EliminarClase(ctx, e.Clase.ID, e.Clase.Version)
+	} else {
+		aplicado, err = i.indice.Indexar(ctx, e.Clase)
+	}
 	if err != nil {
 		return ResultadoIndexado{}, err
 	}
