@@ -28,7 +28,7 @@
         "profesor_nombre": {"type": "string"},
         "capacidad": {"type": "integer", "minimum": 1, "maximum": 50},
         "ocupacion": {"type": "integer", "minimum": 0},
-        "estado": {"enum": ["PROGRAMADA", "CANCELADA", "FINALIZADA"]}
+        "estado": {"enum": ["PROGRAMADA", "CANCELADA", "FINALIZADA", "ELIMINADA"], "description": "ELIMINADA (D-107): la actividad se borró; el indexer quita la clase del índice. No se guarda en booking_db."}
       }
     }
   }

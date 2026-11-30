@@ -45,7 +45,7 @@ function aplicarCambio(c: Clase, cambio: CambioOcupacion): Clase {
     ...c,
     ocupacion: cambio.ocupacion,
     capacidad: cambio.capacidad,
-    estado: cambio.estado,
+    estado: cambio.estado as Clase['estado'], // ELIMINADA se filtra antes
     disponibles,
     reservable: !c.reservada_por_mi && cambio.estado === 'PROGRAMADA' && futura && disponibles > 0,
   };
@@ -135,6 +135,8 @@ export function ClassesPage() {
     let visible = false;
     setData((prev) => {
       if (!prev || !prev.items.some((c) => c.id === cambio.clase_id)) return prev;
+      // Su actividad se borró (D-107): la clase sale de la lista.
+      if (cambio.estado === 'ELIMINADA') return { ...prev, items: prev.items.filter((c) => c.id !== cambio.clase_id), total: Math.max(0, prev.total - 1) };
       visible = true;
       return { ...prev, items: prev.items.map((c) => (c.id === cambio.clase_id ? aplicarCambio(c, cambio) : c)) };
     });
@@ -370,7 +372,7 @@ function ClassCard({ clase: c, busy, pulse, onReserve }: { clase: Clase; busy: s
       ) : c.reservable ? (
         <button type="button" disabled={busy !== ''} onClick={onReserve}>{busy === c.id ? 'Reservando…' : 'Reservar'}</button>
       ) : (
-        <button type="button" disabled>{full ? 'Sin lugar' : CLASS_STATES[c.estado]}</button>
+        <button type="button" disabled title={full ? 'No quedan cupos disponibles para esta clase.' : undefined}>{full ? 'No quedan cupos' : CLASS_STATES[c.estado]}</button>
       )}
     </li>
   );

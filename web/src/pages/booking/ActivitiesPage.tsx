@@ -118,12 +118,29 @@ export function ActivitiesPage() {
   async function changeMax(a: Actividad) {
     const value = await confirm({
       title: `Tope por clase de ${a.nombre}`,
-      message: `Es el máximo de personas que puede tener cada clase de ${a.nombre} (hasta ${a.musculacion ? 50 : 30}). No cambia los cupos de las clases ya generadas: esos se editan en Clases, con el botón «Cupos».`,
+      message: `Es el máximo de personas que puede tener cada clase de ${a.nombre} (hasta ${a.musculacion ? 50 : 30}). Si lo bajás, sus horarios y clases futuras quedan con ese cupo como máximo; no puede ser menor que las reservas que ya tiene una clase (CA-06.5).`,
       confirmLabel: 'Guardar tope',
       input: { label: 'Tope por clase', type: 'number', initial: String(a.capacidad_maxima), min: 1, max: a.musculacion ? 50 : 30 },
     });
     if (value === null) return;
-    void run(() => send(`/api/v1/activities/${a.id}`, 'PUT', { capacidad_maxima: Number(value) }), 'Tope actualizado. Los cupos de las clases ya generadas no cambian: editalos en Clases.');
+    void run(() => send(`/api/v1/activities/${a.id}`, 'PUT', { capacidad_maxima: Number(value) }), 'Tope actualizado. Las clases futuras ya muestran el cupo nuevo.');
+  }
+
+  // Borrar (CA-06.6, D-107): solo una actividad sin reservas ni asistencias, por
+  // ejemplo creada por error. Con historial el backend responde
+  // ACTIVIDAD_CON_HISTORIAL y se muestra su mensaje: hay que inactivarla.
+  async function remove(a: Actividad) {
+    const ok = await confirm({
+      title: `Eliminar ${a.nombre}`,
+      message: `Se borran la actividad, sus horarios y sus clases. Solo se puede si nunca tuvo reservas ni asistencias; si las tuvo, inactivala. No se puede deshacer.`,
+      confirmLabel: 'Eliminar',
+      danger: true,
+    });
+    if (ok === null) return;
+    void run(async () => {
+      await authRequest(`/api/v1/activities/${a.id}`, { method: 'DELETE' });
+      setSelected((prev) => (prev === a.id ? '' : prev));
+    }, `Actividad ${a.nombre} eliminada.`);
   }
 
   // Crear el horario y generar sus clases del período elegido abajo en un solo
@@ -193,6 +210,7 @@ export function ActivitiesPage() {
                 <button type="button" disabled={busy} onClick={() => selectActivity(a.id)}>Horarios</button>{' '}
                 <button type="button" disabled={busy} onClick={() => void changeMax(a)}>Tope</button>{' '}
                 <button type="button" disabled={busy} onClick={() => toggle(a)}>{a.activa ? 'Inactivar' : 'Activar'}</button>
+                {!a.musculacion && <>{' '}<button type="button" className="button-danger" disabled={busy} onClick={() => void remove(a)}>Eliminar</button></>}
               </td>
             </tr>
           ))}

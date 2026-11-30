@@ -166,7 +166,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(cleaned, "/api/v1/") && !publicAuth(r.Method, cleaned) {
-		if !p.authenticate(w, r, cleaned) {
+		if publicRead(r.Method, cleaned) {
+			p.anonymous(r)
+		} else if !p.authenticate(w, r, cleaned) {
 			return
 		}
 	}

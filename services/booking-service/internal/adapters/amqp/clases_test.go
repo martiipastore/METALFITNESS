@@ -15,9 +15,15 @@ import (
 )
 
 type indiceStub struct {
-	recibida domain.Clase
-	fallas   int
-	aplicado bool
+	recibida  domain.Clase
+	eliminada string
+	fallas    int
+	aplicado  bool
+}
+
+func (s *indiceStub) EliminarClase(_ context.Context, id string, _ int64) (bool, error) {
+	s.eliminada = id
+	return s.aplicado, nil
 }
 
 func (s *indiceStub) Indexar(_ context.Context, c domain.Clase) (bool, error) {

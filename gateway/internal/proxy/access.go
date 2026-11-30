@@ -13,6 +13,22 @@ func publicAuth(method, path string) bool {
 	return method == http.MethodPost && (path == "/api/v1/auth/login" || path == "/api/v1/auth/activate" || path == "/api/v1/auth/resend-activation")
 }
 
+// publicRead son las lecturas anónimas de la portada (D-106): solo los nombres
+// de las actividades activas, sin datos personales ni de cupos. No llevan
+// identidad; el control de tráfico es el general, por IP.
+func publicRead(method, path string) bool {
+	return method == http.MethodGet && path == "/api/v1/activities/public"
+}
+
+// anonymous prepara una lectura pública: no reenvía credenciales y agrega solo
+// la clave interna, para que el servicio sepa que la solicitud viene del gateway.
+func (p *Proxy) anonymous(r *http.Request) {
+	r.Header.Del("Authorization")
+	if len(p.serviceKey) >= 32 {
+		r.Header.Set("X-Internal-Service-Key", p.serviceKey)
+	}
+}
+
 // bookingAllowed es la autorización gruesa de booking.v1 para roles distintos del
 // administrador; booking-service vuelve a autorizar sobre el recurso (RN-30).
 // El resto de booking (catálogo, horarios, generación, capacidad, cancelación

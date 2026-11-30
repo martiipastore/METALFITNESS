@@ -42,6 +42,29 @@ func Register(r *gin.Engine, s *application.Servicio, secret string, ahora func(
 		c.JSON(200, gin.H{"clases_programadas": n})
 	})
 
+	// Portada pública (D-106): solo los nombres de las actividades activas, sin
+	// cupos ni identificadores. Llega por el gateway sin identidad de usuario, por
+	// eso exige la clave interna y no la identidad. Lee el mismo catálogo (con su
+	// caché) que GET /activities.
+	r.GET("/api/v1/activities/public", soloServicios(secret), func(c *gin.Context) {
+		if len(c.Request.URL.Query()) != 0 {
+			responderError(c, domain.ErrValidacion)
+			return
+		}
+		items, err := s.Actividades(c.Request.Context())
+		if err != nil {
+			responderError(c, err)
+			return
+		}
+		out := make([]gin.H, 0, len(items))
+		for _, a := range items {
+			if a.Activa {
+				out = append(out, gin.H{"nombre": a.Nombre})
+			}
+		}
+		c.JSON(200, gin.H{"items": out})
+	})
+
 	// Actividades y horarios (HU-06, HU-07).
 	api.GET("/activities", func(c *gin.Context) {
 		if !consulta(c) {
@@ -90,6 +113,19 @@ func Register(r *gin.Engine, s *application.Servicio, secret string, ahora func(
 			return
 		}
 		c.JSON(200, actividadDTO(a))
+	})
+	// Borrar una actividad sin historial (CA-06.6, D-107); con reservas o
+	// asistencias responde 409 ACTIVIDAD_CON_HISTORIAL y se inactiva con PUT.
+	api.DELETE("/activities/:id", func(c *gin.Context) {
+		if len(c.Request.URL.Query()) != 0 || c.Request.ContentLength > 0 {
+			responderError(c, domain.ErrValidacion)
+			return
+		}
+		if err := s.EliminarActividad(c.Request.Context(), actor(c), c.Param("id")); err != nil {
+			responderError(c, err)
+			return
+		}
+		c.Status(204)
 	})
 	api.GET("/activities/:id/schedules", func(c *gin.Context) {
 		if !consulta(c) {

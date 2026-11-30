@@ -6,7 +6,8 @@ export interface CambioOcupacion {
   clase_id: string;
   ocupacion: number;
   capacidad: number;
-  estado: 'PROGRAMADA' | 'EN_CURSO' | 'FINALIZADA' | 'CANCELADA';
+  // ELIMINADA: la actividad se borró (D-107) y la clase sale de la lista.
+  estado: 'PROGRAMADA' | 'EN_CURSO' | 'FINALIZADA' | 'CANCELADA' | 'ELIMINADA';
   version: number;
 }
 

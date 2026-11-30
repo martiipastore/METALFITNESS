@@ -26,8 +26,10 @@ Ver [ETAPA_8_BUSQUEDA.md](../entrega-final/ETAPA_8_BUSQUEDA.md).
 | Método y ruta | Quién | Qué hace |
 |---|---|---|
 | GET /activities | Cualquier rol | Catálogo: 5 actividades iniciales (CA-06.1) |
+| GET /activities/public | Sin login (portada, D-106) | Solo los nombres de las actividades activas, en el orden del catálogo: `{"items":[{"nombre":"Musculación"}, …]}`. Sin id, cupos ni datos personales; no admite parámetros (`400 VALIDACION`) |
 | POST /activities | ADMINISTRADOR | Alta de actividad: `nombre` único, `capacidad_maxima` 1 a 30 (RN-08) |
 | PUT /activities/{id} | ADMINISTRADOR | Cambia `nombre`, `capacidad_maxima` (tope 50 Musculación / 30 resto, CA-06.2) o `activa`; no inactiva con clases futuras reservadas (CA-06.3) |
+| DELETE /activities/{id} | ADMINISTRADOR | Borra una actividad que nunca tuvo reservas ni asistencias, con sus horarios y clases; responde `204`. Cada clase se publica como `clase.actualizada` con estado `ELIMINADA` y sale de la búsqueda. Musculación no se borra (`409 TRANSICION_INVALIDA`) (CA-06.6, D-107) |
 | GET /activities/{id}/schedules | ADMINISTRADOR | Horarios recurrentes |
 | POST /activities/{id}/schedules | ADMINISTRADOR | Horario: `dia_semana` (1–7), `inicio` (HH:MM), `duracion_minutos`, `profesor_id`, `capacidad`. Musculación solo en sus 7 franjas (CA-07.3); responsable PROFESOR activo y sin superposición (CA-07.4, CA-07.6) |
 | POST /classes/generate | ADMINISTRADOR | Genera las clases futuras de todas las actividades activas entre `desde` y `hasta` (fechas, hasta 62 días); responde `{"creadas": n}`; regenerar no duplica (CA-07.5) |
@@ -43,6 +45,7 @@ confirma con members-service (`/internal/v1/profesores`): debe ser un PROFESOR a
 |---|---|---|
 | 400 | `VALIDACION` | Capacidad fuera de tope, franja de Musculación inválida o responsable que no es un PROFESOR activo |
 | 409 | `SUPERPOSICION_PROFESOR` | El profesor ya es responsable de una clase superpuesta (RN-08, CA-07.4) |
+| 409 | `ACTIVIDAD_CON_HISTORIAL` | Eliminar una actividad que ya tuvo reservas o asistencias: hay que inactivarla (CA-06.6, D-107) |
 | 409 | `TOPE_MENOR_A_RESERVAS` | El tope nuevo de la actividad es menor que las reservas de una clase futura (CA-06.5, D-105) |
 | 422 | `GIMNASIO_CERRADO` | El horario cae en domingo o un sábado termina después de las 14:00 (S-02, CA-07.1b, D-104) |
 | 409 | `TRANSICION_INVALIDA` | Inactivar una actividad con clases futuras reservadas (CA-06.3) |

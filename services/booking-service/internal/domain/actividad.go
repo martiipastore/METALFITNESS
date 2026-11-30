@@ -90,6 +90,20 @@ func (a Actividad) ValidarTope(f ClasesFuturas) error {
 	return nil
 }
 
+// PuedeEliminarse (CA-06.6, D-107): borrar es solo para una actividad que nunca
+// tuvo reservas (por ejemplo, creada por error); con reservas o asistencias se
+// inactiva, así no se pierde el historial ni el origen de los puntos.
+// Musculación es fija: tiene sus franjas propias y no se borra.
+func (a Actividad) PuedeEliminarse(conHistorial bool) error {
+	if a.Musculacion {
+		return ErrTransicionInvalida
+	}
+	if conHistorial {
+		return ErrActividadConHistorial
+	}
+	return nil
+}
+
 // Horario es la regla recurrente a partir de la cual se generan clases (HU-07).
 type Horario struct {
 	ID              string

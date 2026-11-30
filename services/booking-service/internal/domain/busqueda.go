@@ -34,7 +34,7 @@ type EventoClase struct {
 // Valido verifica los campos que el índice necesita para filtrar y ordenar.
 func (e EventoClase) Valido() bool {
 	c := e.Clase
-	estados := c.Estado == ClaseProgramada || c.Estado == ClaseCancelada || c.Estado == ClaseFinalizada
+	estados := c.Estado == ClaseProgramada || c.Estado == ClaseCancelada || c.Estado == ClaseFinalizada || c.Estado == ClaseEliminada
 	return c.ID != "" && c.ActividadID != "" && c.ActividadNombre != "" && c.ProfesorID != "" && c.Version >= 1 &&
 		estados && !c.Inicio.IsZero() && c.Fin.After(c.Inicio) && c.Capacidad >= 1 && c.Ocupacion >= 0 &&
 		c.Ocupacion <= c.Capacidad && !e.OcurridoEn.IsZero()
